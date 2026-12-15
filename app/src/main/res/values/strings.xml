@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">ShieldGuard</string>
+    <string name="nav_shield">დაცვა</string>
+    <string name="nav_scanner">სკანერი</string>
+    <string name="nav_cleaner">გასუფთავება</string>
+    <string name="nav_report">ანგარიში</string>
+    <string name="action_full_scan">სრული სკანირება</string>
+    <string name="action_quick_clean">გასუფთავება</string>
+    <string name="action_pick_folder">საქაღალდის არჩევა</string>
+    <string name="action_pick_file">ფაილის შემოწმება</string>
+    <string name="action_share_report">ანგარიშის გაზიარება</string>
+    <string name="action_run_eicar_test">EICAR ტესტ-ფაილის შემოწმება</string>
+</resources>

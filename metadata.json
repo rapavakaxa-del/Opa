@@ -1,0 +1,6 @@
+{
+  "name": "ShieldGuard",
+  "description": "ანტივირუსული სკანერი, ნარჩენი ფაილების გამწმენდი და უსაფრთხოების ანგარიში Android-ისთვის",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
