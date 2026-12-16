@@ -84,6 +84,29 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `storage cleaner refuses to delete files outside cache directories`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sensitiveFile = File(context.filesDir, "user_important.txt").apply { writeText("keep me") }
+
+        val cleaner = StorageCleanerEngine(context)
+        val craftedItem = com.example.model.JunkFileItem(
+            id = "crafted-1",
+            name = "user_important.txt",
+            displayPath = sensitiveFile.absolutePath,
+            localPath = sensitiveFile.absolutePath,
+            sizeBytes = sensitiveFile.length(),
+            category = com.example.model.JunkCategory.TEMP_RESIDUALS,
+            reason = "test",
+            isSelected = true
+        )
+
+        val result = cleaner.cleanSelectedItems(listOf(craftedItem))
+        assertEquals(0, result.deletedCount)
+        assertTrue(sensitiveFile.exists())
+        sensitiveFile.delete()
+    }
+
+    @Test
     fun `security audit engine runs system posture checks cleanly`(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val audit = SecurityAuditEngine(context)
