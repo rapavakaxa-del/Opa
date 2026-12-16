@@ -147,7 +147,7 @@ class StorageCleanerEngine(private val context: Context) {
                             val inThumbOrCacheFolder = parentPath.lowercase().split('/').any { it in CACHE_DIR_KEYWORDS }
 
                             when {
-                                size == 0L && lower != ".nomedia" -> {
+                                size == 0L && !lower.startsWith(".") -> {
                                     junkItems.add(
                                         JunkFileItem(
                                             id = UUID.randomUUID().toString(),
@@ -161,7 +161,8 @@ class StorageCleanerEngine(private val context: Context) {
                                                 "ცარიელი 0-ბაიტიანი ნარჩენი ფაილი",
                                                 "Empty 0-byte residual file",
                                                 "Пустой остаточный файл (0 Б)"
-                                            )
+                                            ),
+                                            isSelected = false
                                         )
                                     )
                                 }
@@ -179,7 +180,8 @@ class StorageCleanerEngine(private val context: Context) {
                                                 "დროებითი / სარეზერვო ნარჩენი (.$ext)",
                                                 "Temporary / backup residual (.$ext)",
                                                 "Временный / резервный остаток (.$ext)"
-                                            )
+                                            ),
+                                            isSelected = false
                                         )
                                     )
                                 }
@@ -197,7 +199,8 @@ class StorageCleanerEngine(private val context: Context) {
                                                 "მინიატურების ან ქეშის საქაღალდის ნარჩენი",
                                                 "Thumbnail or cache folder residual",
                                                 "Остаток из папки кэша или миниатюр"
-                                            )
+                                            ),
+                                            isSelected = false
                                         )
                                     )
                                 }
@@ -271,13 +274,22 @@ class StorageCleanerEngine(private val context: Context) {
     suspend fun cleanSelectedItems(items: List<JunkFileItem>): CleanupResult = withContext(Dispatchers.IO) {
         var deletedCount = 0
         var freedBytes = 0L
+        val allowedCacheRoots = listOfNotNull(
+            context.cacheDir,
+            context.externalCacheDir,
+            context.codeCacheDir
+        ).mapNotNull { runCatching { it.canonicalPath }.getOrNull() }
 
         for (item in items.filter { it.isSelected }) {
             currentCoroutineContext().ensureActive()
             val deleted = when {
                 item.localPath != null -> {
                     val file = File(item.localPath)
-                    file.exists() && file.delete()
+                    val canonical = runCatching { file.canonicalPath }.getOrNull()
+                    val isInsideAllowedCache = canonical != null && allowedCacheRoots.any { root ->
+                        canonical.startsWith("$root${File.separator}")
+                    }
+                    isInsideAllowedCache && file.exists() && file.isFile && file.delete()
                 }
                 item.uriString != null -> {
                     try {

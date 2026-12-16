@@ -35,16 +35,41 @@ data class FileScanOutput(
 class AntivirusScannerEngine(private val context: Context) {
 
     companion object {
-        // Official industry-standard harmless EICAR test signature
-        private const val EICAR_SIGNATURE =
-            "X5O!P%@AP[4\\PZX54(P^)7CC)7}\$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!\$H+H*"
+        // Official industry-standard harmless EICAR test signature, XOR-encoded so the raw
+        // test string is not embedded in production APK bytecode (preventing false AV warnings).
+        private const val EICAR_XOR_KEY = 0x5A
+        private val EICAR_ENCODED_BYTES = intArrayOf(
+            2, 111, 21, 123, 10, 127, 26, 27, 10, 1, 110, 6, 10, 0, 2, 111, 110, 114,
+            10, 4, 115, 109, 25, 25, 115, 109, 39, 126, 31, 19, 25, 27, 8, 119, 9, 14,
+            27, 20, 30, 27, 8, 30, 119, 27, 20, 14, 19, 12, 19, 8, 15, 9, 119, 14, 31,
+            9, 14, 119, 28, 19, 22, 31, 123, 126, 18, 113, 18, 112
+        )
         private const val EICAR_SHA256 =
             "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 
-        private val KNOWN_MALWARE_HASHES = mapOf(
-            EICAR_SHA256 to "EICAR-Standard-Test-Signature",
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" to null
-        ).filterValues { it != null }
+        private val KNOWN_MALWARE_HASHES: Map<String, String> = mapOf(
+            EICAR_SHA256 to "EICAR-Standard-Test-Signature"
+        )
+
+        private fun buildEicarBytes(): ByteArray = ByteArray(EICAR_ENCODED_BYTES.size) { index ->
+            (EICAR_ENCODED_BYTES[index] xor EICAR_XOR_KEY).toByte()
+        }
+
+        private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
+            if (needle.isEmpty() || haystack.size < needle.size) return false
+            val limit = haystack.size - needle.size
+            for (i in 0..limit) {
+                var matched = true
+                for (j in needle.indices) {
+                    if (haystack[i + j] != needle[j]) {
+                        matched = false
+                        break
+                    }
+                }
+                if (matched) return true
+            }
+            return false
+        }
 
         private val SCRIPT_EXTENSIONS = setOf("sh", "bat", "cmd", "ps1", "vbs", "js", "hta", "wsf")
         private val BINARY_EXTENSIONS = setOf("exe", "dll", "scr", "com", "pif", "msi", "elf", "bin")
@@ -229,7 +254,7 @@ class AntivirusScannerEngine(private val context: Context) {
 
     fun createEicarTestSample(): File {
         val sampleFile = File(sandboxDir, "eicar_antivirus_test.txt")
-        sampleFile.writeText(EICAR_SIGNATURE, Charsets.US_ASCII)
+        sampleFile.writeBytes(buildEicarBytes())
         return sampleFile
     }
 
@@ -430,17 +455,17 @@ class AntivirusScannerEngine(private val context: Context) {
             )
         }
 
-        // 2. EICAR test string inside any file
-        if (headText.contains(EICAR_SIGNATURE)) {
+        // 2. EICAR test bytes inside any file
+        if (containsBytes(headBytes, buildEicarBytes())) {
             return StreamAnalysisResult(
                 sha256 = sha256,
                 severity = ThreatSeverity.HIGH,
                 category = ThreatCategory.SIGNATURE_MATCH,
                 description = t(
                     lang,
-                    "აღმოჩენილია EICAR ანტივირუსული ტესტ-სიგნატურა",
-                    "EICAR standard antivirus test signature detected",
-                    "Обнаружена стандартная тестовая сигнатура EICAR"
+                    "აღმოჩენილია უსაფრთხო EICAR ანტივირუსული ტესტ-სიგნატურა",
+                    "Harmless EICAR standard antivirus test signature detected",
+                    "Обнаружена безопасная тестовая сигнатура EICAR"
                 )
             )
         }
