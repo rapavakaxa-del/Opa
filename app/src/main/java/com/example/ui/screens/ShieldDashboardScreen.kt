@@ -21,11 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Stop
@@ -383,7 +383,7 @@ fun ShieldDashboardScreen(
                                     .testTag("dashboard_pick_file_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.InsertDriveFile,
+                                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
