@@ -155,7 +155,23 @@ data class AppStrings(
     val recFreeJunk: (String) -> String,
     val recReviewHighRiskApps: (Int) -> String,
     val defaultSelectedFolder: String,
-    val selectedFilePrefix: String
+    val selectedFilePrefix: String,
+
+    // Confirmation dialogs & safety notices
+    val cancelAction: String,
+    val confirmAction: String,
+    val confirmQuarantineTitle: String,
+    val confirmQuarantineMessage: (String, String) -> String,
+    val confirmDeleteThreatTitle: String,
+    val confirmDeleteThreatMessage: (String, String) -> String,
+    val confirmDeleteQuarantinedTitle: String,
+    val confirmDeleteQuarantinedMessage: (String) -> String,
+    val confirmCleanTitle: String,
+    val confirmCleanMessage: (Int, String, Int) -> String,
+    val cleanerSafetyNote: String,
+    val scannerLimitationsTitle: String,
+    val scannerLimitationsBody: String,
+    val reportLimitationsNote: String
 )
 
 fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
@@ -285,7 +301,27 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         recFreeJunk = { "გაათავისუფლეთ $it ზედმეტი ნარჩენი ფაილების წაშლით." },
         recReviewHighRiskApps = { "გადაამოწმეთ $it მაღალი რისკის აპლიკაციის უფლებები ანგარიშის განყოფილებაში." },
         defaultSelectedFolder = "არჩეული საქაღალდე",
-        selectedFilePrefix = "არჩეული ფაილი"
+        selectedFilePrefix = "არჩეული ფაილი",
+        cancelAction = "გაუქმება",
+        confirmAction = "დადასტურება",
+        confirmQuarantineTitle = "კარანტინში გადატანა?",
+        confirmQuarantineMessage = { name, path -> "ფაილი \"$name\" ($path) გადაინაცვლებს ShieldGuard-ის იზოლირებულ კარანტინში და წაიშლება თავდაპირველი მდებარეობიდან." },
+        confirmDeleteThreatTitle = "სამუდამოდ წავშალოთ ფაილი?",
+        confirmDeleteThreatMessage = { name, path -> "ფაილი \"$name\" ($path) სამუდამოდ წაიშლება და მისი აღდგენა შეუძლებელი იქნება." },
+        confirmDeleteQuarantinedTitle = "წავშალოთ კარანტინიდან?",
+        confirmDeleteQuarantinedMessage = { name -> "კარანტინში მოთავსებული \"$name\" სამუდამოდ განადგურდება მოწყობილობიდან." },
+        confirmCleanTitle = "დავადასტუროთ გასუფთავება?",
+        confirmCleanMessage = { count, size, userFileCount ->
+            if (userFileCount > 0) {
+                "წაიშლება $count არჩეული ფაილი ($size), მათ შორის $userFileCount ფაილი თქვენი საქაღალდეებიდან. წაშლა სამუდამოა (ნაგვის ურნის გარეშე)."
+            } else {
+                "წაიშლება $count აპლიკაციის დროებითი ქეშ-ფაილი ($size)."
+            }
+        },
+        cleanerSafetyNote = "უსაფრთხოებისთვის თქვენი საქაღალდეებიდან ნაპოვნი ფაილები ნაგულისხმევად მოუნიშნავია. წაშლამდე საჭიროა დადასტურება.",
+        scannerLimitationsTitle = "სკანირების არეალი და შეზღუდვები",
+        scannerLimitationsBody = "Android-ის უსაფრთხოების პოლიტიკის გამო ShieldGuard ამოწმებს მხოლოდ თქვენ მიერ SAF-ით არჩეულ საქაღალდეებს/ფაილებს, შიდა ქეშს და აპების მეტამონაცემებს. სკანირება იყენებს ლოკალურ SHA-256 სიგნატურებს (მათ შორის EICAR ტესტს) და სტატიკურ ევრისტიკას (მაქს. 150 მბ ფაილზე, პირველი 64 კბ კონტენტზე) და არ ცვლის ღრუბლოვან ან სისტემურ Play Protect დაცვას.",
+        reportLimitationsNote = "შენიშვნა: ქულა ასახავს მხოლოდ ლოკალურ შემოწმებებს (ავტორიზებული საქაღალდეები, აპების უფლებები და სისტემური პარამეტრები) და არ შეიცავს ღრუბლოვან ან ბირთვის დონის მონიტორინგს."
     )
 
     AppLanguage.EN -> AppStrings(
@@ -414,7 +450,27 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         recFreeJunk = { "Free up $it by deleting unnecessary residual files." },
         recReviewHighRiskApps = { "Review permissions for $it high-risk apps in the Report tab." },
         defaultSelectedFolder = "Selected Folder",
-        selectedFilePrefix = "Selected File"
+        selectedFilePrefix = "Selected File",
+        cancelAction = "Cancel",
+        confirmAction = "Confirm",
+        confirmQuarantineTitle = "Move to Quarantine?",
+        confirmQuarantineMessage = { name, path -> "\"$name\" ($path) will be isolated inside ShieldGuard's private quarantine vault and removed from its original location." },
+        confirmDeleteThreatTitle = "Delete File Permanently?",
+        confirmDeleteThreatMessage = { name, path -> "\"$name\" ($path) will be permanently deleted and cannot be recovered." },
+        confirmDeleteQuarantinedTitle = "Delete from Quarantine?",
+        confirmDeleteQuarantinedMessage = { name -> "Quarantined file \"$name\" will be permanently shredded and cannot be restored." },
+        confirmCleanTitle = "Confirm Cleanup?",
+        confirmCleanMessage = { count, size, userFileCount ->
+            if (userFileCount > 0) {
+                "Delete $count selected items ($size), including $userFileCount file(s) from your authorized folders. Deletion is permanent with no Recycle Bin."
+            } else {
+                "Delete $count internal app cache items ($size)."
+            }
+        },
+        cleanerSafetyNote = "For safety, files found in your authorized folders are unchecked by default. Explicit confirmation is required before deletion.",
+        scannerLimitationsTitle = "Scanning Scope & Limitations",
+        scannerLimitationsBody = "Due to Android scoped storage, ShieldGuard only scans folders/files you explicitly authorize via the picker, its own sandbox/cache, and read-only launcher APK metadata. Detection uses local SHA-256 hashes (including the harmless EICAR test) and static heuristics (capped at 150 MB per file / first 64 KB header, up to 200 folders per tree)—it does not provide cloud threat intelligence or kernel-level protection.",
+        reportLimitationsNote = "Note: This score reflects local on-device checks only (authorized folders, installed app permissions, and OS posture) and is not a substitute for cloud antivirus or Google Play Protect."
     )
 
     AppLanguage.RU -> AppStrings(
@@ -543,6 +599,26 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         recFreeJunk = { "Освободите $it, удалив лишние остаточные файлы." },
         recReviewHighRiskApps = { "Проверьте права $it приложений высокого риска во вкладке «Отчёт»." },
         defaultSelectedFolder = "Выбранная папка",
-        selectedFilePrefix = "Выбранный файл"
+        selectedFilePrefix = "Выбранный файл",
+        cancelAction = "Отмена",
+        confirmAction = "Подтвердить",
+        confirmQuarantineTitle = "Поместить в карантин?",
+        confirmQuarantineMessage = { name, path -> "Файл \"$name\" ($path) будет изолирован в приватном хранилище ShieldGuard и удалён из исходной папки." },
+        confirmDeleteThreatTitle = "Удалить файл навсегда?",
+        confirmDeleteThreatMessage = { name, path -> "Файл \"$name\" ($path) будет безвозвратно удалён без возможности восстановления." },
+        confirmDeleteQuarantinedTitle = "Удалить из карантина?",
+        confirmDeleteQuarantinedMessage = { name -> "Изолированный файл \"$name\" будет безвозвратно уничтожен." },
+        confirmCleanTitle = "Подтвердить очистку?",
+        confirmCleanMessage = { count, size, userFileCount ->
+            if (userFileCount > 0) {
+                "Будет удалено $count выбранных объектов ($size), включая $userFileCount файл(ов) из ваших папок. Удаление необратимо (без корзины)."
+            } else {
+                "Будет удалено $count временных файлов кэша приложения ($size)."
+            }
+        },
+        cleanerSafetyNote = "Для безопасности файлы из ваших папок по умолчанию не отмечены. Перед удалением требуется подтверждение.",
+        scannerLimitationsTitle = "Область проверки и ограничения",
+        scannerLimitationsBody = "Из-за ограничений хранилища Android ShieldGuard проверяет только явно выбранные вами папки/файлы, собственный кэш и метаданные APK. Анализ использует локальные SHA-256 хэши (включая безопасный тест EICAR) и статическую эвристику (лимит 150 МБ на файл / 64 КБ заголовка, до 200 папок) и не заменяет облачный антивирус или Google Play Protect.",
+        reportLimitationsNote = "Примечание: оценка отражает только локальные проверки (выбранные папки, разрешения приложений и настройки системы) без облачной аналитики."
     )
 }
