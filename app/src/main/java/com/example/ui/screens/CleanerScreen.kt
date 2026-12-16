@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,6 +43,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +59,7 @@ import com.example.engine.FormattingUtils
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.model.JunkCategory
+import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyanSecondary
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.SecurityMonoFamily
@@ -71,6 +78,7 @@ fun CleanerScreen(
 ) {
     val lang = LocalAppLanguage.current
     val s = LocalAppStrings.current
+    var showCleanConfirmDialog by remember { mutableStateOf(false) }
 
     val visibleItems = if (uiState.selectedJunkCategory == null) {
         uiState.junkItems
@@ -78,8 +86,10 @@ fun CleanerScreen(
         uiState.junkItems.filter { it.category == uiState.selectedJunkCategory }
     }
 
-    val selectedCount = uiState.junkItems.count { it.isSelected }
-    val selectedBytes = uiState.junkItems.filter { it.isSelected }.sumOf { it.sizeBytes }
+    val selectedItems = uiState.junkItems.filter { it.isSelected }
+    val selectedCount = selectedItems.size
+    val selectedBytes = selectedItems.sumOf { it.sizeBytes }
+    val selectedUserFolderCount = selectedItems.count { it.uriString != null }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -184,7 +194,7 @@ fun CleanerScreen(
                                 Text(s.folderBtn, maxLines = 1)
                             }
                             Button(
-                                onClick = onCleanSelected,
+                                onClick = { showCleanConfirmDialog = true },
                                 enabled = selectedCount > 0 && !uiState.isCleaning,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
@@ -207,6 +217,35 @@ fun CleanerScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cleaner_safety_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = CyanSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = s.cleanerSafetyNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -355,6 +394,44 @@ fun CleanerScreen(
                     }
                 }
             }
+        }
+
+        if (showCleanConfirmDialog && selectedCount > 0) {
+            AlertDialog(
+                onDismissRequest = { showCleanConfirmDialog = false },
+                title = { Text(s.confirmCleanTitle) },
+                text = {
+                    Text(
+                        s.confirmCleanMessage(
+                            selectedCount,
+                            FormattingUtils.formatBytes(selectedBytes, lang),
+                            selectedUserFolderCount
+                        )
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showCleanConfirmDialog = false
+                            onCleanSelected()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedUserFolderCount > 0) CrimsonAlert else MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.testTag("cleaner_confirm_dialog_button")
+                    ) {
+                        Text(s.deleteAction)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showCleanConfirmDialog = false },
+                        modifier = Modifier.testTag("cleaner_cancel_dialog_button")
+                    ) {
+                        Text(s.cancelAction)
+                    }
+                }
+            )
         }
     }
 }

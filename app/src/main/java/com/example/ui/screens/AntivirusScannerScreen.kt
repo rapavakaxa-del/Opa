@@ -20,16 +20,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GppGood
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,7 +42,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -56,6 +64,12 @@ import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyanSecondary
 import com.example.ui.theme.EmeraldPrimary
 import com.example.viewmodel.SecurityUiState
+
+private sealed interface ScannerConfirmAction {
+    data class Quarantine(val threat: FileThreatItem) : ScannerConfirmAction
+    data class DeleteThreat(val threat: FileThreatItem) : ScannerConfirmAction
+    data class DeleteQuarantined(val item: QuarantineItemEntity) : ScannerConfirmAction
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,6 +88,7 @@ fun AntivirusScannerScreen(
 ) {
     val lang = LocalAppLanguage.current
     val s = LocalAppStrings.current
+    var pendingAction by remember { mutableStateOf<ScannerConfirmAction?>(null) }
 
     val isScanning = uiState.scanProgress.phase == ScanPhase.SCANNING_FILES ||
         uiState.scanProgress.phase == ScanPhase.SCANNING_APPS ||
@@ -186,7 +201,7 @@ fun AntivirusScannerScreen(
                                     .testTag("scanner_pick_file_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.InsertDriveFile,
+                                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -210,6 +225,44 @@ fun AntivirusScannerScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(s.runEicarTest)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("scanner_limitations_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = CyanSecondary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = s.scannerLimitationsTitle,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = s.scannerLimitationsBody,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -304,8 +357,8 @@ fun AntivirusScannerScreen(
                 items(uiState.threats, key = { it.id }) { threat ->
                     ThreatItemCard(
                         threat = threat,
-                        onQuarantine = { onQuarantineThreat(threat) },
-                        onDeletePermanently = { onDeleteThreat(threat) }
+                        onQuarantine = { pendingAction = ScannerConfirmAction.Quarantine(threat) },
+                        onDeletePermanently = { pendingAction = ScannerConfirmAction.DeleteThreat(threat) }
                     )
                 }
             }
@@ -366,7 +419,7 @@ fun AntivirusScannerScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { onDeleteQuarantined(item) },
+                                onClick = { pendingAction = ScannerConfirmAction.DeleteQuarantined(item) },
                                 modifier = Modifier.testTag("delete_quarantine_${item.id}")
                             ) {
                                 Icon(
@@ -379,6 +432,63 @@ fun AntivirusScannerScreen(
                     }
                 }
             }
+        }
+
+        val currentAction = pendingAction
+        if (currentAction != null) {
+            val isDestructive = currentAction !is ScannerConfirmAction.Quarantine
+            val dialogTitle = when (currentAction) {
+                is ScannerConfirmAction.Quarantine -> s.confirmQuarantineTitle
+                is ScannerConfirmAction.DeleteThreat -> s.confirmDeleteThreatTitle
+                is ScannerConfirmAction.DeleteQuarantined -> s.confirmDeleteQuarantinedTitle
+            }
+            val dialogMessage = when (currentAction) {
+                is ScannerConfirmAction.Quarantine ->
+                    s.confirmQuarantineMessage(currentAction.threat.fileName, currentAction.threat.displayPath)
+                is ScannerConfirmAction.DeleteThreat ->
+                    s.confirmDeleteThreatMessage(currentAction.threat.fileName, currentAction.threat.displayPath)
+                is ScannerConfirmAction.DeleteQuarantined ->
+                    s.confirmDeleteQuarantinedMessage(currentAction.item.fileName)
+            }
+            val confirmLabel = when (currentAction) {
+                is ScannerConfirmAction.Quarantine -> s.quarantineAction
+                is ScannerConfirmAction.DeleteThreat -> s.deletePermanently
+                is ScannerConfirmAction.DeleteQuarantined -> s.deletePermanently
+            }
+
+            AlertDialog(
+                onDismissRequest = { pendingAction = null },
+                title = { Text(dialogTitle) },
+                text = { Text(dialogMessage) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            when (currentAction) {
+                                is ScannerConfirmAction.Quarantine -> onQuarantineThreat(currentAction.threat)
+                                is ScannerConfirmAction.DeleteThreat -> onDeleteThreat(currentAction.threat)
+                                is ScannerConfirmAction.DeleteQuarantined -> onDeleteQuarantined(currentAction.item)
+                            }
+                            pendingAction = null
+                        },
+                        colors = if (isDestructive) {
+                            ButtonDefaults.buttonColors(containerColor = CrimsonAlert)
+                        } else {
+                            ButtonDefaults.buttonColors()
+                        },
+                        modifier = Modifier.testTag("scanner_confirm_dialog_button")
+                    ) {
+                        Text(confirmLabel)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { pendingAction = null },
+                        modifier = Modifier.testTag("scanner_cancel_dialog_button")
+                    ) {
+                        Text(s.cancelAction)
+                    }
+                }
+            )
         }
     }
 }
