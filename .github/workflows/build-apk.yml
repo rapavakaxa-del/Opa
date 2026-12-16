@@ -1,3 +1,4 @@
+
 name: Build ShieldGuard APK
 
 on:
@@ -25,7 +26,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: yes | sdkmanager --licenses
 
       - name: Prepare debug keystore
         run: |
@@ -62,3 +63,4 @@ jobs:
           gh release create latest-apk ShieldGuard.apk \
             --title "ShieldGuard APK (Latest)" \
             --notes "Automated APK build from commit ${{ github.sha }}"
+            
